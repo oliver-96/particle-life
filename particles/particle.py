@@ -1,10 +1,12 @@
-import pygame
+import pygame as pg
 import numpy as np
 import time
 
 from sim_config.setup_schema import SIM_WIDTH, SIM_HEIGHT, DRAG, MAX_DISTANCE, RADIUS, DT, FORCE_FACTOR
 from particles.particle_schema import PARTICLE_INTERACTIONS, PARTICLE_TYPES
 from particles.particle_force_calc import calculate_forces, accumulate_forces
+from food.food_object import Food
+
 
 GRID_SIZE = MAX_DISTANCE * 1.25
 NEIGHTBOUR_OFFSET = [(1,-1), (1,0), (1,1),(0,1)]
@@ -15,6 +17,8 @@ max_height_cell = int(SIM_HEIGHT // GRID_SIZE) - 1
 num_cells_x = int(SIM_WIDTH // GRID_SIZE)
 num_cells_y = int(SIM_HEIGHT // GRID_SIZE)
 
+FOOD_FORCE_MAG = -7000
+FOOD_NEIGHBOUR_OFFSET = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 class ParticleSystems:
 
@@ -144,6 +148,9 @@ class ParticleSystems:
         self.calculate_distance(i_indices, j_indices)
         distance_end_time = time.time()
         print(f"Distance calculation time: {distance_end_time - distance_start_time:.4f} seconds")
+
+        print(grid)
+        return grid
     
 
     def calculate_distance(self, i_indices, j_indices):
@@ -184,12 +191,37 @@ class ParticleSystems:
 
         force_time_end = time.time()
         print(f"Force calculation time: {force_time_end - force_time_start:.4f} seconds")
- 
+    
+    def food_particle_force(self, grid, food_item):
+        food_pos = food_item.food_pos
+        food_particle_indexes = grid[food_item.food_grid_key]
+
+        for dx, dy in FOOD_NEIGHBOUR_OFFSET:
+            neighbour_x = food_item.grid_x + dx
+            neighbour_y = food_item.grid_y + dy
+
+            neighbour_x %= num_cells_x
+            neighbour_y %= num_cells_y
+
+            nkey = neighbour_y * num_cells_x + neighbour_x
+            
+            food_particle_indexes.extend(grid[nkey])
+
+
+        pos = self.pos[food_particle_indexes]
+        directions = pos - food_pos
+
+        distance_sqs = np.einsum('ij,ij->i', directions, directions)
+        distance = np.sqrt(distance_sqs)
+
+        unit_vectors = directions / distance[:, None]
+        unit_vectors[distance == 0] = 0
+
+        food_force = FOOD_FORCE_MAG * unit_vectors
+
+        self.acc[food_particle_indexes] += food_force
 
     def draw_particles(self, screen):
         for i in range(len(self.pos)):
             colour = PARTICLE_TYPES[self.system_type[i]]['colour']
-            pygame.draw.circle(screen, colour, self.pos[i], RADIUS)
-
-
-
+            pg.draw.circle(screen, colour, self.pos[i], RADIUS)

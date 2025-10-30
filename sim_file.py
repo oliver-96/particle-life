@@ -7,6 +7,8 @@ import time
 from sim_config.setup_schema import SIM_WIDTH, SIM_HEIGHT, UI_WIDTH, RADIUS, FPS, DRAG, FORCE_FACTOR
 from particles.particle_schema import PARTICLE_INTERACTIONS
 from utils.initialiser import initialise_particles
+from food.food_object import Food
+
 
 HEIGHT = SIM_HEIGHT
 WIDTH = SIM_WIDTH + UI_WIDTH
@@ -58,6 +60,9 @@ def handle_events(state):
 def run_sim(testing=False):
     screen, manager = setup_environment()
     particle_manager = initialise_particles(testing)
+
+    Food.create_food_items(10)
+
     state = SimState()
 
     running = True
@@ -73,11 +78,18 @@ def run_sim(testing=False):
 
         screen.fill((0, 0, 0), rect=pg.Rect(0, 0, SIM_WIDTH+RADIUS, HEIGHT))
 
+        Food.update_all()
+        Food.draw_all(screen)
+
         particle_manager.drag = state.drag
         particle_manager.force_factor = state.force_factor
 
         interacation_start_time = time.time()
-        particle_manager.check_interactions()
+        grid = particle_manager.check_interactions()
+        
+        for food_item in Food.food_list:
+            particle_manager.food_particle_force(grid, food_item)
+
         interacation_end_time = time.time()
 
         particle_manager.update_particles()
